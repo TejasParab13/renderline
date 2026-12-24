@@ -111,14 +111,12 @@ class _TeamTasksPageState extends State<TeamTasksPage> {
         children: [
           if (!taskProvider.isOnline) const OfflineBanner(),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: GradientWatermark(
-                text: team.teamName.toUpperCase(),
-                fontSize: 70,
-                color: Colors.grey[400],
-              ),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+            child: GradientWatermark(
+              text: team.teamName.toUpperCase(),
+              fontSize: 70,
+              color: Colors.grey[400],
+              maxWidthFraction: 0.75,
             ),
           ),
           Expanded(

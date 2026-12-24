@@ -45,68 +45,10 @@ class _TeamDetailsPageState extends State<TeamDetailsPage> {
   }
 
   Future<void> _showEditTeamDialog(BuildContext context, Team team) async {
-    final nameController = TextEditingController(text: team.teamName);
-    final messenger = ScaffoldMessenger.of(context);
-    final authProvider = context.read<AuthProvider>();
-    final teamProvider = context.read<TeamProvider>();
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Edit Team',
-          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(
-            labelText: 'Team Name',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final newName = nameController.text.trim();
-              if (newName.isEmpty || newName == team.teamName) {
-                Navigator.pop(dialogContext);
-                return;
-              }
-
-              await authProvider.ensureApisReady();
-
-              if (authProvider.driveApi != null) {
-                final driveService = DriveService(authProvider.driveApi!);
-                try {
-                  await driveService.renameTeamFolder(team.teamName, newName);
-                  await driveService.renameFile(team.sheetId, newName);
-                } catch (e) {
-                  debugPrint('⚠️ [TeamDetails] Drive rename failed: $e');
-                }
-              }
-
-              final success = await teamProvider.updateTeam(
-                team.teamId,
-                newName,
-              );
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              messenger.showSnackBar(
-                SnackBar(
-                  content: Text(success ? 'Team updated!' : 'Failed to update'),
-                ),
-              );
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditTeamDialog(team: team),
     );
-    nameController.dispose();
   }
 
   void _confirmDeleteTeam(BuildContext context, Team team) {
@@ -135,8 +77,6 @@ class _TeamDetailsPageState extends State<TeamDetailsPage> {
           ),
           FilledButton(
             onPressed: () async {
-              // Pop the dialog first, then navigate away from this page
-              // BEFORE the provider notifies (which nulls selectedTeam).
               Navigator.pop(dialogContext);
               navigator.pop();
 
@@ -160,8 +100,6 @@ class _TeamDetailsPageState extends State<TeamDetailsPage> {
     final teamProvider = context.watch<TeamProvider>();
     final team = teamProvider.selectedTeam;
 
-    // Guard: if the team was deleted / selection cleared, render a safe
-    // placeholder instead of crashing on a null check.
     if (team == null) {
       return Scaffold(
         appBar: AppBar(
@@ -313,6 +251,101 @@ class _TeamDetailsPageState extends State<TeamDetailsPage> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// Owns its own TextEditingController so it is disposed only after the dialog
+/// route is fully torn down — avoids "controller used after dispose" crashes.
+class _EditTeamDialog extends StatefulWidget {
+  final Team team;
+  const _EditTeamDialog({required this.team});
+
+  @override
+  State<_EditTeamDialog> createState() => _EditTeamDialogState();
+}
+
+class _EditTeamDialogState extends State<_EditTeamDialog> {
+  late final TextEditingController _nameController;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.team.teamName);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final newName = _nameController.text.trim();
+    if (newName.isEmpty || newName == widget.team.teamName) {
+      Navigator.pop(context);
+      return;
+    }
+
+    setState(() => _isSaving = true);
+
+    final authProvider = context.read<AuthProvider>();
+    final teamProvider = context.read<TeamProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    await authProvider.ensureApisReady();
+
+    if (authProvider.driveApi != null) {
+      final driveService = DriveService(authProvider.driveApi!);
+      try {
+        await driveService.renameTeamFolder(widget.team.teamName, newName);
+        await driveService.renameFile(widget.team.sheetId, newName);
+      } catch (e) {
+        debugPrint('⚠️ [TeamDetails] Drive rename failed: $e');
+      }
+    }
+
+    final success = await teamProvider.updateTeam(widget.team.teamId, newName);
+
+    if (!mounted) return;
+    navigator.pop();
+    messenger.showSnackBar(
+      SnackBar(content: Text(success ? 'Team updated!' : 'Failed to update')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'Edit Team',
+        style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+      ),
+      content: TextField(
+        controller: _nameController,
+        decoration: const InputDecoration(
+          labelText: 'Team Name',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _save,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Save'),
+        ),
+      ],
     );
   }
 }

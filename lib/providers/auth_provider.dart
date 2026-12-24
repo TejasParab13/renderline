@@ -23,31 +23,39 @@ class AuthProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String get errorMessage => _errorMessage;
 
-  /// Synchronous auth check backed by FirebaseAuth (no async race with
-  /// AuthGate's stream). Use this for routing/gating decisions.
   bool get isAuthenticated => _authService.currentUser != null;
   String? get uid => _authService.currentUser?.uid;
 
   drive.DriveApi? get driveApi => _authService.driveApi;
   sheets.SheetsApi? get sheetsApi => _authService.sheetsApi;
 
-  // in AuthProvider constructor, inside the userStream listener:
   AuthProvider() {
     _userSub = _authService.userStream.listen((user) async {
       _user = user;
       notifyListeners();
 
-      if (user != null && _authService.driveApi == null) {
-        // Try to restore Drive/Sheets in the background (no prompt).
-        await _authService.trySilentReauth();
-        notifyListeners();
+      if (user != null) {
+        // Fire-and-forget profile write, once per uid per session.
+        if (_profileRefreshedForUid != user.uid) {
+          _profileRefreshedForUid = user.uid;
+          try {
+            await _userService.saveUserProfile(user);
+          } catch (e) {
+            debugPrint('❌ [AuthProvider] Error saving profile: $e');
+          }
+        }
+
+        // Reconnect Drive/Sheets in background if not already ready.
+        if (_authService.driveApi == null) {
+          await _authService.trySilentReauth();
+          notifyListeners();
+        }
+      } else {
+        _profileRefreshedForUid = null;
       }
     });
   }
 
-  /// Lazily (re)connect Google Drive/Sheets APIs. Call this before any
-  /// Drive/Sheets operation. Never called from the constructor so the
-  /// login path is never blocked on a network round-trip.
   Future<void> ensureApisReady() async {
     if (_authService.driveApi != null && _authService.sheetsApi != null) return;
     if (_apisReconnecting) return;
@@ -64,7 +72,16 @@ class AuthProvider with ChangeNotifier {
     _errorMessage = '';
     notifyListeners();
 
-    final result = await _authService.signInWithGoogle();
+    String result;
+    try {
+      result = await _authService.signInWithGoogle().timeout(
+        const Duration(seconds: 30),
+        onTimeout: () =>
+            'Sign-In timed out. Check your connection and try again.',
+      );
+    } catch (e) {
+      result = 'Sign-In failed: $e';
+    }
 
     if (result == 'Logged In') {
       _user = _authService.appUser;
@@ -85,26 +102,15 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fire-and-forget profile refresh. Fires at most once per uid per
-  /// session, so AuthGate rebuilds don't trigger repeated Firestore writes.
-  Future<void> refreshProfileInBackground() async {
+  /// Kept for compatibility with any caller that still references it.
+  /// The actual write is now done in the user-stream listener.
+  Future<void> createUserProfileFromAuth() async {
     final user = _authService.appUser;
     if (user == null) return;
     if (_profileRefreshedForUid == user.uid) return;
     _profileRefreshedForUid = user.uid;
     try {
       await _userService.saveUserProfile(user);
-    } catch (_) {
-      // Best-effort; ignore errors.
-    }
-  }
-
-  Future<void> createUserProfileFromAuth() async {
-    final user = _authService.appUser;
-    if (user == null) return;
-    try {
-      await _userService.saveUserProfile(user);
-      _profileRefreshedForUid = user.uid;
     } catch (e) {
       debugPrint('❌ [AuthProvider] Error creating profile: $e');
     }

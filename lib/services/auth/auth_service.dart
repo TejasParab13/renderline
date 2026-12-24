@@ -1,4 +1,5 @@
-// lib/services/auth/auth_service.dart
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -25,6 +26,8 @@ class AuthService {
   static const _tokenKey = 'google_access_token';
   static const _tokenEmailKey = 'google_access_token_email';
 
+  static const _stepTimeout = Duration(seconds: 25);
+
   bool _initialized = false;
   drive.DriveApi? _driveApi;
   sheets.SheetsApi? _sheetsApi;
@@ -42,6 +45,8 @@ class AuthService {
     return user != null ? AppUser.fromFirebase(user) : null;
   });
 
+  Future<void> init() => _ensureInitialized();
+
   Future<void> _ensureInitialized() async {
     if (_initialized) return;
     try {
@@ -55,18 +60,26 @@ class AuthService {
   Future<String> signInWithGoogle() async {
     try {
       await _ensureInitialized();
-      final account = await _googleSignIn.authenticate(scopeHint: _scopes);
-      final authorization = await account.authorizationClient.authorizeScopes(
-        _scopes,
-      );
+
+      final account = await _googleSignIn
+          .authenticate(scopeHint: _scopes)
+          .timeout(_stepTimeout);
+
+      final authorization = await account.authorizationClient
+          .authorizeScopes(_scopes)
+          .timeout(_stepTimeout);
+
       _buildApis(authorization.accessToken);
       await _persistToken(authorization.accessToken, account.email);
 
       final credential = GoogleAuthProvider.credential(
         accessToken: authorization.accessToken,
       );
-      await auth.signInWithCredential(credential);
+      await auth.signInWithCredential(credential).timeout(_stepTimeout);
+
       return 'Logged In';
+    } on TimeoutException {
+      return 'Could not reach Google sign-in servers. Check your internet/DNS and try again.';
     } on GoogleSignInException catch (e) {
       return 'Google Sign-In failed: ${e.description}';
     } on FirebaseAuthException catch (e) {
@@ -76,23 +89,20 @@ class AuthService {
     }
   }
 
-  /// Restore Drive/Sheets APIs without prompting.
-  /// Order:
-  ///   1. Try the lightweight Google account (no UI).
-  ///   2. Fall back to the cached access token from SharedPreferences.
-  /// Returns true if APIs are ready.
   Future<bool> trySilentReauth() async {
     if (_driveApi != null && _sheetsApi != null) return true;
 
     await _ensureInitialized();
 
-    // 1. Lightweight account (silent, no UI on most devices).
     try {
-      final account = await _googleSignIn.attemptLightweightAuthentication();
+      final accountFuture = _googleSignIn.attemptLightweightAuthentication();
+      final account = accountFuture == null
+          ? null
+          : await accountFuture.timeout(_stepTimeout);
       if (account != null) {
-        final authorization = await account.authorizationClient.authorizeScopes(
-          _scopes,
-        );
+        final authorization = await account.authorizationClient
+            .authorizeScopes(_scopes)
+            .timeout(_stepTimeout);
         _buildApis(authorization.accessToken);
         await _persistToken(authorization.accessToken, account.email);
         debugPrint('✅ [AuthService] Silent reauth via Google account.');
@@ -102,7 +112,6 @@ class AuthService {
       debugPrint('⚠️ [AuthService] Lightweight reauth failed: $e');
     }
 
-    // 2. Cached token from a previous session (same uid/email only).
     try {
       final prefs = await SharedPreferences.getInstance();
       final cached = prefs.getString(_tokenKey);

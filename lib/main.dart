@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -7,12 +9,17 @@ import 'providers/auth_provider.dart';
 import 'providers/team_provider.dart';
 import 'providers/task_provider.dart';
 import 'pages/auth/auth_gate.dart';
+import 'services/auth/auth_service.dart';
 import 'utils/theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Hive.initFlutter();
+
+  // Pre-warm GoogleSignIn so the first sign-in tap is fast.
+  unawaited(AuthService().init());
+
   runApp(const RenderLineApp());
 }
 

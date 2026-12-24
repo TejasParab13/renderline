@@ -23,118 +23,120 @@ class _HomePageState extends State<HomePage> {
   void _openDrawer() => _drawerKey.currentState?.toggle();
 
   void _showCreateOrJoinDialog() {
-    // ... (keep your existing sheet logic exactly as it is, just modernized slightly below)
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(sheetContext).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          top: 16,
-          left: 24,
-          right: 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            Text(
-              'Teams',
-              style: GoogleFonts.inter(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Create Team
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
-              leading: Container(
-                padding: const EdgeInsets.all(10),
+      builder: (sheetContext) => Material(
+        color: Theme.of(sheetContext).colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+            top: 16,
+            left: 24,
+            right: 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: Theme.of(sheetContext).colorScheme.primaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.add_rounded,
-                  color: Theme.of(sheetContext).colorScheme.primary,
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              title: Text(
-                'Create New Team',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                'Create a folder and sheet in Drive',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CreateTeamPage()),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            // Join Team
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Theme.of(sheetContext).colorScheme.secondaryContainer,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.group_add_rounded,
-                  color: Theme.of(sheetContext).colorScheme.secondary,
+              const SizedBox(height: 20),
+              Text(
+                'Teams',
+                style: GoogleFonts.inter(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              title: Text(
-                'Join Existing Team',
-                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              const SizedBox(height: 16),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(sheetContext).colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.add_rounded,
+                    color: Theme.of(sheetContext).colorScheme.primary,
+                  ),
+                ),
+                title: Text(
+                  'Create New Team',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Create a folder and sheet in Drive',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CreateTeamPage()),
+                  );
+                },
               ),
-              subtitle: Text(
-                'Enter an invite code',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey[600]),
+              const SizedBox(height: 8),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      sheetContext,
+                    ).colorScheme.secondaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.group_add_rounded,
+                    color: Theme.of(sheetContext).colorScheme.secondary,
+                  ),
+                ),
+                title: Text(
+                  'Join Existing Team',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Enter an invite code',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: Colors.grey[600],
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _showJoinDialog();
+                },
               ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _showJoinDialog();
-              },
-            ),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );
@@ -207,10 +209,8 @@ class _HomePageState extends State<HomePage> {
             icon: const Icon(Icons.menu_rounded),
             onPressed: _openDrawer,
           ),
-
           elevation: 0,
           backgroundColor: scheme.surface,
-
           actions: [
             IconButton(
               icon: const Icon(Icons.add_rounded),
@@ -223,11 +223,12 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 16, 4),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
               child: GradientWatermark(
                 text: 'RENDERLINE',
                 fontSize: 60,
                 color: scheme.onSurface.withValues(alpha: 0.15),
+                maxWidthFraction: 0.75,
               ),
             ),
             Expanded(
