@@ -120,9 +120,17 @@ class TeamProvider with ChangeNotifier {
       team ??= _selectedTeam?.teamId == teamId ? _selectedTeam : null;
 
       final driveApi = _authService.driveApi;
-      if (driveApi != null && team != null && team.sheetId.isNotEmpty) {
+      if (driveApi != null && team != null) {
         final driveService = DriveService(driveApi);
-        await driveService.deleteFile(team.sheetId);
+
+        // Delete the sheet first (if the folder delete fails, the sheet is gone).
+        if (team.sheetId.isNotEmpty) {
+          await driveService.deleteFile(team.sheetId);
+        }
+        // Then delete the team folder itself.
+        if (team.teamName.isNotEmpty) {
+          await driveService.deleteTeamFolder(team.teamName);
+        }
       }
 
       await _teamService.deleteTeam(teamId);

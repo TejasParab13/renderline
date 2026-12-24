@@ -48,6 +48,37 @@ class DriveService {
     }
   }
 
+  /// Deletes the team's folder under `RenderLine Teams/` (and everything in it).
+  Future<void> deleteTeamFolder(String teamName) async {
+    try {
+      final rootFolderId = await _getOrCreateFolder(_rootFolderName, 'root');
+      final files = await _driveApi.files.list(
+        q: "name = '$teamName' and mimeType = 'application/vnd.google-apps.folder' and '$rootFolderId' in parents and trashed = false",
+        spaces: 'drive',
+        $fields: 'files(id)',
+      );
+
+      final folderId = files.files?.isNotEmpty == true
+          ? files.files!.first.id
+          : null;
+      if (folderId == null) {
+        print('ℹ️ [DriveService] Folder "$teamName" not found (already gone)');
+        return;
+      }
+
+      await _driveApi.files.delete(folderId);
+      print('✅ [DriveService] Folder "$teamName" deleted');
+    } on drive.DetailedApiRequestError catch (e) {
+      if (e.status == 404) {
+        print('ℹ️ [DriveService] Folder "$teamName" already gone (404)');
+        return;
+      }
+      print('❌ [DriveService] Error deleting folder: $e');
+    } catch (e) {
+      print('❌ [DriveService] Error deleting folder: $e');
+    }
+  }
+
   /// Permanently deletes a Drive file/folder. 404 (already gone) is ignored.
   Future<void> deleteFile(String fileId) async {
     try {
