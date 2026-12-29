@@ -92,8 +92,13 @@ class HomeDrawer extends StatelessWidget {
                 label: 'Sign Out',
                 color: scheme.error,
                 onTap: () async {
+                  final navigator = Navigator.of(context, rootNavigator: true);
+                  final authProvider = context.read<AuthProvider>();
                   onClose?.call();
-                  await context.read<AuthProvider>().signOut();
+                  await authProvider.signOut();
+                  if (navigator.mounted) {
+                    navigator.popUntil((route) => route.isFirst);
+                  }
                 },
               ),
             ),
@@ -110,7 +115,6 @@ class _DrawerItem extends StatelessWidget {
   final VoidCallback onTap;
   final bool selected;
   final Color? color;
-
   const _DrawerItem({
     required this.icon,
     required this.label,
@@ -123,7 +127,6 @@ class _DrawerItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final itemColor = color ?? scheme.onSurface;
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: ListTile(

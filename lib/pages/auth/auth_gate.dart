@@ -1,6 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
-
 import 'login_page.dart';
 import 'root_page.dart';
 

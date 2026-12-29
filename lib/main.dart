@@ -16,10 +16,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Hive.initFlutter();
-
-  // Pre-warm GoogleSignIn so the first sign-in tap is fast.
   unawaited(AuthService().init());
-
   runApp(const RenderLineApp());
 }
 
