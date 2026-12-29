@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:renderline/pages/home/home_drawer.dart';
-import 'package:renderline/pages/home/side_drawer.dart';
 
 import '../../components/common/gradient_watermark.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/team_provider.dart';
 import '../teams/create_team_page.dart';
 import '../teams/team_tasks_page.dart';
+import 'home_drawer.dart';
+import 'side_drawer.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -143,53 +143,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showJoinDialog() async {
-    final controller = TextEditingController();
-    final messenger = ScaffoldMessenger.of(context);
-
-    final result = await showDialog<bool>(
+    final success = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Join a Team',
-          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(
-            labelText: 'Invite Code',
-            border: OutlineInputBorder(),
-            hintText: 'e.g. TEAM-ABC',
-          ),
-          textCapitalization: TextCapitalization.characters,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final auth = context.read<AuthProvider>();
-              final tp = context.read<TeamProvider>();
-              await auth.ensureApisReady();
-              final success = await tp.joinTeam(
-                userId: auth.uid!,
-                inviteCode: controller.text.trim(),
-              );
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext, success);
-            },
-            child: const Text('Join'),
-          ),
-        ],
-      ),
+      builder: (_) => const _JoinTeamDialog(),
     );
-
-    controller.dispose();
-    if (!mounted || result == null) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text(result ? 'Joined team!' : 'Invalid code')),
+    if (!mounted || success == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(success ? 'Joined team!' : 'Invalid code')),
     );
   }
 
@@ -223,7 +183,7 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: GradientWatermark(
                 text: 'RENDERLINE',
                 fontSize: 60,
@@ -363,6 +323,78 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Owns its own TextEditingController so it is disposed only after the dialog
+/// route is fully torn down — avoids "controller used after dispose" crashes.
+class _JoinTeamDialog extends StatefulWidget {
+  const _JoinTeamDialog();
+
+  @override
+  State<_JoinTeamDialog> createState() => _JoinTeamDialogState();
+}
+
+class _JoinTeamDialogState extends State<_JoinTeamDialog> {
+  final _controller = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _submitting = true);
+
+    final auth = context.read<AuthProvider>();
+    final tp = context.read<TeamProvider>();
+    await auth.ensureApisReady();
+    final success = await tp.joinTeam(
+      userId: auth.uid!,
+      inviteCode: _controller.text.trim(),
+    );
+
+    if (!mounted) return;
+    Navigator.pop(context, success);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(
+        'Join a Team',
+        style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+      ),
+      content: TextField(
+        controller: _controller,
+        enabled: !_submitting,
+        decoration: const InputDecoration(
+          labelText: 'Invite Code',
+          border: OutlineInputBorder(),
+          hintText: 'e.g. TEAM-ABC',
+        ),
+        textCapitalization: TextCapitalization.characters,
+      ),
+      actions: [
+        TextButton(
+          onPressed: _submitting ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Join'),
+        ),
+      ],
     );
   }
 }
