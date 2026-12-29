@@ -6,29 +6,25 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:googleapis/sheets/v4.dart' as sheets;
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/user_model.dart';
 
 final FirebaseAuth auth = FirebaseAuth.instance;
-final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
 
 class AuthService {
   AuthService._internal();
   static final AuthService instance = AuthService._internal();
   factory AuthService() => instance;
 
-  final List<String> _scopes = [
+  static const _scopes = [
     drive.DriveApi.driveFileScope,
     sheets.SheetsApi.spreadsheetsScope,
   ];
 
-  static const _tokenKey = 'google_access_token';
-  static const _tokenEmailKey = 'google_access_token_email';
-
   static const _stepTimeout = Duration(seconds: 25);
 
-  bool _initialized = false;
+  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: _scopes);
+
   drive.DriveApi? _driveApi;
   sheets.SheetsApi? _sheetsApi;
 
@@ -45,43 +41,34 @@ class AuthService {
     return user != null ? AppUser.fromFirebase(user) : null;
   });
 
-  Future<void> init() => _ensureInitialized();
-
-  Future<void> _ensureInitialized() async {
-    if (_initialized) return;
-    try {
-      await _googleSignIn.initialize();
-      _initialized = true;
-    } catch (e) {
-      debugPrint('❌ [AuthService] GoogleSignIn init error: $e');
-    }
+  Future<void> init() async {
+    // v6 has no explicit initialize(). Keep this for call-site compatibility.
   }
 
   Future<String> signInWithGoogle() async {
     try {
-      await _ensureInitialized();
+      final account = await _googleSignIn.signIn().timeout(_stepTimeout);
+      if (account == null) return 'Sign-In cancelled';
 
-      final account = await _googleSignIn
-          .authenticate(scopeHint: _scopes)
-          .timeout(_stepTimeout);
+      final googleAuth = await account.authentication;
+      final accessToken = googleAuth.accessToken;
+      final idToken = googleAuth.idToken;
 
-      final authorization = await account.authorizationClient
-          .authorizeScopes(_scopes)
-          .timeout(_stepTimeout);
+      if (accessToken == null) {
+        return 'Google Sign-In failed: no access token';
+      }
 
-      _buildApis(authorization.accessToken);
-      await _persistToken(authorization.accessToken, account.email);
+      _buildApis(accessToken);
 
       final credential = GoogleAuthProvider.credential(
-        accessToken: authorization.accessToken,
+        accessToken: accessToken,
+        idToken: idToken,
       );
       await auth.signInWithCredential(credential).timeout(_stepTimeout);
 
       return 'Logged In';
     } on TimeoutException {
-      return 'Could not reach Google sign-in servers. Check your internet/DNS and try again.';
-    } on GoogleSignInException catch (e) {
-      return 'Google Sign-In failed: ${e.description}';
+      return 'Could not reach Google sign-in servers. Check your internet and try again.';
     } on FirebaseAuthException catch (e) {
       return 'Authentication failed: ${e.message}';
     } catch (e) {
@@ -89,48 +76,36 @@ class AuthService {
     }
   }
 
+  /// Silent re-auth via google_sign_in v6 `signInSilently()`.
+  /// Returns the cached Google account without showing the picker.
+  /// Returns null / false only if the user signed out of Google at the OS level.
   Future<bool> trySilentReauth() async {
     if (_driveApi != null && _sheetsApi != null) return true;
 
-    await _ensureInitialized();
-
     try {
-      final accountFuture = _googleSignIn.attemptLightweightAuthentication();
-      final account = accountFuture == null
-          ? null
-          : await accountFuture.timeout(_stepTimeout);
-      if (account != null) {
-        final authorization = await account.authorizationClient
-            .authorizeScopes(_scopes)
-            .timeout(_stepTimeout);
-        _buildApis(authorization.accessToken);
-        await _persistToken(authorization.accessToken, account.email);
-        debugPrint('✅ [AuthService] Silent reauth via Google account.');
-        return true;
+      final account = await _googleSignIn.signInSilently().timeout(
+        _stepTimeout,
+      );
+
+      if (account == null) {
+        debugPrint('⚠️ [AuthService] signInSilently returned null.');
+        return false;
       }
-    } catch (e) {
-      debugPrint('⚠️ [AuthService] Lightweight reauth failed: $e');
-    }
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final cached = prefs.getString(_tokenKey);
-      final cachedEmail = prefs.getString(_tokenEmailKey);
-      final currentEmail = auth.currentUser?.email;
-
-      if (cached != null &&
-          cached.isNotEmpty &&
-          cachedEmail != null &&
-          cachedEmail == currentEmail) {
-        _buildApis(cached);
-        debugPrint('✅ [AuthService] Silent reauth via cached token.');
-        return true;
+      final googleAuth = await account.authentication;
+      final accessToken = googleAuth.accessToken;
+      if (accessToken == null) {
+        debugPrint('⚠️ [AuthService] signInSilently: no access token.');
+        return false;
       }
-    } catch (e) {
-      debugPrint('⚠️ [AuthService] Cached token restore failed: $e');
-    }
 
-    return false;
+      _buildApis(accessToken);
+      debugPrint('✅ [AuthService] Silent reauth via signInSilently.');
+      return true;
+    } catch (e) {
+      debugPrint('⚠️ [AuthService] signInSilently failed: $e');
+      return false;
+    }
   }
 
   Future<void> ensureApisInitialized() async {
@@ -150,9 +125,6 @@ class AuthService {
     try {
       await _googleSignIn.signOut();
       await auth.signOut();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_tokenKey);
-      await prefs.remove(_tokenEmailKey);
       debugPrint('✅ [AuthService] Signed out successfully.');
     } catch (e) {
       debugPrint('❌ [AuthService] Sign-out error: $e');
@@ -164,14 +136,6 @@ class AuthService {
     final authHttpClient = _GoogleAuthClient(headers);
     _driveApi = drive.DriveApi(authHttpClient);
     _sheetsApi = sheets.SheetsApi(authHttpClient);
-  }
-
-  Future<void> _persistToken(String token, String? email) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_tokenKey, token);
-      if (email != null) await prefs.setString(_tokenEmailKey, email);
-    } catch (_) {}
   }
 }
 
