@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../components/common/gradient_text.dart';
 import '../../components/tasks/task_card.dart';
+import '../../models/task_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/team_provider.dart';
 import '../../providers/task_provider.dart';
@@ -39,6 +40,17 @@ class _MyTasksPageState extends State<MyTasksPage> {
       final teamProvider = context.read<TeamProvider>();
       final taskProvider = context.read<TaskProvider>();
 
+      // Ensure TaskProvider has a SheetsService. If the user goes straight
+      // to My Tasks without ever opening a team, this was previously null.
+      if (auth.sheetsApi == null) {
+        await auth.ensureApisReady();
+      }
+      final sheetsApi = auth.sheetsApi;
+      if (sheetsApi == null) {
+        throw Exception('Google Sheets not available. Sign in again.');
+      }
+      taskProvider.initSheetsApi(sheetsApi);
+
       final myEmail = (auth.user?.email ?? '').toLowerCase();
       final teams = teamProvider.teams;
 
@@ -46,6 +58,7 @@ class _MyTasksPageState extends State<MyTasksPage> {
 
       for (final team in teams) {
         await taskProvider.loadTasks(team.sheetId, silent: true);
+        // Grab the tasks immediately — loadTasks overwrites _tasks per call.
         final tasks = taskProvider.tasks;
         for (final t in tasks) {
           if (t.assignedToEmail.toLowerCase() == myEmail) {
@@ -166,7 +179,7 @@ class _MyTasksPageState extends State<MyTasksPage> {
 }
 
 class TaskWithTeam {
-  final dynamic task;
+  final Task task;
   final String teamName;
   TaskWithTeam({required this.task, required this.teamName});
 }
