@@ -29,19 +29,20 @@ class TeamSetupService {
     final sheetId = await _sheets.createSpreadsheet(teamName);
 
     // 3. Drive: move the new spreadsheet into the team folder.
-    //    `parents` cannot be set in the update body — only via query params.
     final existing =
         await _driveApi.files.get(sheetId, $fields: 'parents') as drive.File;
-
     final previousParents = (existing.parents ?? []).join(',');
 
     await _driveApi.files.update(
-      drive.File(), // empty body — do NOT set `parents` here
+      drive.File(),
       sheetId,
       addParents: folderId,
       removeParents: previousParents,
       $fields: 'id,parents',
     );
+
+    // 3b. Drive: make the sheet viewable via link (no per-user share needed).
+    await _drive.makeFileLinkShareable(sheetId);
 
     // 4. Sheets: set up tabs, headers, and formatting.
     await _sheets.setupTabs(sheetId);

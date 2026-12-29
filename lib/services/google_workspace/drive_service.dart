@@ -79,6 +79,24 @@ class DriveService {
     }
   }
 
+  /// Sets the Drive file so that anyone with the link can view it.
+  Future<void> makeFileLinkShareable(String fileId) async {
+    try {
+      final permission = drive.Permission()
+        ..type = 'anyone'
+        ..role = 'reader';
+      await _driveApi.permissions.create(
+        permission,
+        fileId,
+        sendNotificationEmail: false,
+      );
+      print('✅ [DriveService] File $fileId set to anyone-with-link (viewer)');
+    } catch (e) {
+      // Permission may already exist / domain restrictions — don't fail setup.
+      print('⚠️ [DriveService] Could not set link-share on $fileId: $e');
+    }
+  }
+
   /// Permanently deletes a Drive file/folder. 404 (already gone) is ignored.
   Future<void> deleteFile(String fileId) async {
     try {
