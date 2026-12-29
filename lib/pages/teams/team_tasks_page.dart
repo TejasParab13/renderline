@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
-import '../../components/common/gradient_watermark.dart';
+import '../../components/common/gradient_text.dart';
 import '../../components/common/offline_banner.dart';
 import '../../components/tasks/task_card.dart';
 import '../../providers/auth_provider.dart';
@@ -112,7 +112,7 @@ class _TeamTasksPageState extends State<TeamTasksPage> {
           if (!taskProvider.isOnline) const OfflineBanner(),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            child: GradientWatermark(
+            child: GradientText(
               text: team.teamName.toUpperCase(),
               fontSize: 70,
               color: Colors.grey[400],
