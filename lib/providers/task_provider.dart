@@ -100,10 +100,11 @@ class TaskProvider with ChangeNotifier {
 
   Future<bool> createTask({
     required String projectTitle,
-    required String driveLink,
+    required String rawLink,
     required String description,
     required String assignedToName,
     required String assignedToEmail,
+    String finalLink = '',
     DateTime? deadline,
   }) async {
     if (_sheetsService == null) return false;
@@ -111,7 +112,8 @@ class TaskProvider with ChangeNotifier {
     final task = Task(
       taskId: _uuid.v4(),
       projectTitle: projectTitle,
-      driveLink: driveLink,
+      rawLink: rawLink,
+      finalLink: finalLink,
       description: description,
       assignedToName: assignedToName,
       assignedToEmail: assignedToEmail,

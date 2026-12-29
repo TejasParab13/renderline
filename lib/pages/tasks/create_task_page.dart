@@ -8,7 +8,6 @@ import '../../providers/team_provider.dart';
 import '../../utils/date_formatter.dart';
 
 class CreateTaskPage extends StatefulWidget {
-  /// When non-null, the page acts as an "Edit Task" screen.
   final Task? initialTask;
 
   const CreateTaskPage({super.key, this.initialTask});
@@ -21,7 +20,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
   final _formKey = GlobalKey<FormState>();
   final _projectTitleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final _driveLinkController = TextEditingController();
+  final _rawLinkController = TextEditingController();
+  final _finalLinkController = TextEditingController();
   DateTime? _deadline;
   bool _clearedDeadline = false;
   String? _selectedUserId;
@@ -38,7 +38,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     if (t != null) {
       _projectTitleController.text = t.projectTitle;
       _descriptionController.text = t.description;
-      _driveLinkController.text = t.driveLink;
+      _rawLinkController.text = t.rawLink;
+      _finalLinkController.text = t.finalLink;
       _deadline = t.deadline;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadMembers());
@@ -48,7 +49,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
   void dispose() {
     _projectTitleController.dispose();
     _descriptionController.dispose();
-    _driveLinkController.dispose();
+    _rawLinkController.dispose();
+    _finalLinkController.dispose();
     super.dispose();
   }
 
@@ -134,7 +136,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     final taskProvider = context.read<TaskProvider>();
     final newTitle = _projectTitleController.text.trim();
     final newDesc = _descriptionController.text.trim();
-    final newLink = _driveLinkController.text.trim();
+    final newRawLink = _rawLinkController.text.trim();
+    final newFinalLink = _finalLinkController.text.trim();
     final newName = (member['name'] ?? '').toString();
     final newEmail = (member['email'] ?? '').toString();
 
@@ -145,7 +148,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
       final updated = t.copyWith(
         projectTitle: newTitle,
         description: newDesc,
-        driveLink: newLink,
+        rawLink: newRawLink,
+        finalLink: newFinalLink,
         assignedToName: newName,
         assignedToEmail: newEmail,
         deadline: _clearedDeadline ? null : _deadline,
@@ -155,7 +159,8 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
     } else {
       success = await taskProvider.createTask(
         projectTitle: newTitle,
-        driveLink: newLink,
+        rawLink: newRawLink,
+        finalLink: newFinalLink,
         description: newDesc,
         assignedToName: newName,
         assignedToEmail: newEmail,
@@ -233,15 +238,29 @@ class _CreateTaskPageState extends State<CreateTaskPage> {
               ),
               const SizedBox(height: 16),
               TextFormField(
-                controller: _driveLinkController,
+                controller: _rawLinkController,
                 decoration: const InputDecoration(
-                  labelText: 'Drive Link',
+                  labelText: 'Raw Link',
                   hintText: 'https://drive.google.com/...',
                   border: OutlineInputBorder(),
                 ),
                 validator: (val) => val!.isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 16),
+
+              // Final Link only shown in edit mode (distributor pastes the
+              // approved final video link after the work is done).
+              if (_isEditing) ...[
+                TextFormField(
+                  controller: _finalLinkController,
+                  decoration: const InputDecoration(
+                    labelText: 'Final Link (optional)',
+                    hintText: 'https://drive.google.com/...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               if (_loadingMembers)
                 const LinearProgressIndicator()

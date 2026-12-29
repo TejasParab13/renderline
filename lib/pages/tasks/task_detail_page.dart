@@ -59,6 +59,44 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
     );
   }
 
+  Widget _linkSection(String title, String link) {
+    if (link.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+        const SizedBox(height: 8),
+        InkWell(
+          onTap: () async {
+            final url = Uri.parse(link);
+            if (await canLaunchUrl(url)) await launchUrl(url);
+          },
+          child: Row(
+            children: [
+              const Icon(Icons.link, color: Colors.blue, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  link,
+                  style: GoogleFonts.inter(
+                    color: Colors.blue,
+                    decoration: TextDecoration.underline,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final taskProvider = context.watch<TaskProvider>();
@@ -120,38 +158,8 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
             const SizedBox(height: 8),
             Text(task.description, style: GoogleFonts.inter(fontSize: 15)),
             const SizedBox(height: 24),
-            Text(
-              'Drive Link',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: () async {
-                final url = Uri.parse(task.driveLink);
-                if (await canLaunchUrl(url)) await launchUrl(url);
-              },
-              child: Row(
-                children: [
-                  const Icon(Icons.link, color: Colors.blue, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      task.driveLink,
-                      style: GoogleFonts.inter(
-                        color: Colors.blue,
-                        decoration: TextDecoration.underline,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
+            _linkSection('Raw Link', task.rawLink),
+            _linkSection('Final Link', task.finalLink),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

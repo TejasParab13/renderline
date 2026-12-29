@@ -14,29 +14,31 @@ class SheetsService {
     'Archive',
   ];
 
-  // Row 1: HUMAN DATA (A-G) | APP DATA (I-O)
+  // Row 1: HUMAN DATA (A-H) | APP DATA (J-P)
   // Row 2: column headers
   // Row 3+: data
   static const List<String> _headers = [
     'ProjectTitle', // A
     'Description', // B
-    'DriveLink', // C
+    'RawLink', // C
     'AssignedToName', // D
     'Status', // E
     'CurrentWorkerName', // F
     'Approved', // G
-    '          ', // H — separator (spaces, was '')
-    'AddedOn', // I
-    'UpdatedAt', // J
-    'DueAt', // K
-    'AssignedToEmail', // L
-    'CurrentWorkerEmail', // M
-    'AddedByApp', // N
-    'TaskID', // O
+    'FinalLink', // H
+    '          ', // I — separator (spaces)
+    'AddedOn', // J
+    'UpdatedAt', // K
+    'DueAt', // L
+    'AssignedToEmail', // M
+    'CurrentWorkerEmail', // N
+    'AddedByApp', // O
+    'TaskID', // P
   ];
 
-  static const int _metaStartCol = 7; // H (0-based)
-  static const int _totalCols = 15; // A-O
+  static const int _humanCols = 8; // A-H (human-editable incl. FinalLink)
+  static const int _metaStartCol = 8; // I (0-based index of separator)
+  static const int _totalCols = 16; // A-P
 
   Future<String> createSpreadsheet(String name) async {
     final spreadsheet = sheets.Spreadsheet(
@@ -90,7 +92,6 @@ class SheetsService {
   }
 
   Future<void> _setupTabContent(String spreadsheetId, String tabName) async {
-    // Row 1: section labels
     await _api.spreadsheets.values.update(
       sheets.ValueRange()
         ..range = "'$tabName'!A1"
@@ -102,7 +103,6 @@ class SheetsService {
       valueInputOption: 'RAW',
     );
 
-    // Row 2: column headers
     await _api.spreadsheets.values.update(
       sheets.ValueRange()
         ..range = "'$tabName'!A2"
@@ -136,7 +136,7 @@ class SheetsService {
           fields: 'gridProperties.columnCount,gridProperties.frozenRowCount',
         ),
       ),
-      // Merge A1:G1 = HUMAN DATA
+      // Merge A1:H1 = HUMAN DATA
       sheets.Request(
         mergeCells: sheets.MergeCellsRequest(
           range: sheets.GridRange(
@@ -144,12 +144,12 @@ class SheetsService {
             startRowIndex: 0,
             endRowIndex: 1,
             startColumnIndex: 0,
-            endColumnIndex: _metaStartCol,
+            endColumnIndex: _humanCols,
           ),
           mergeType: 'MERGE_ALL',
         ),
       ),
-      // Merge I1:O1 = APP DATA
+      // Merge J1:P1 = APP DATA
       sheets.Request(
         mergeCells: sheets.MergeCellsRequest(
           range: sheets.GridRange(
@@ -170,7 +170,7 @@ class SheetsService {
             startRowIndex: 0,
             endRowIndex: 1,
             startColumnIndex: 0,
-            endColumnIndex: _metaStartCol,
+            endColumnIndex: _humanCols,
           ),
           cell: sheets.CellData(
             userEnteredFormat: sheets.CellFormat(
@@ -218,7 +218,7 @@ class SheetsService {
               'userEnteredFormat(textFormat,horizontalAlignment,backgroundColor)',
         ),
       ),
-      // Row 1 H separator amber
+      // Row 1 separator (I) amber
       sheets.Request(
         repeatCell: sheets.RepeatCellRequest(
           range: sheets.GridRange(
@@ -255,7 +255,7 @@ class SheetsService {
           fields: 'userEnteredFormat(textFormat,backgroundColor)',
         ),
       ),
-      // Amber separator column H (whole column)
+      // Amber separator column I (whole column)
       sheets.Request(
         repeatCell: sheets.RepeatCellRequest(
           range: sheets.GridRange(
@@ -272,7 +272,7 @@ class SheetsService {
           fields: 'userEnteredFormat.backgroundColor',
         ),
       ),
-      // Grey metadata cells I-O (data rows only: row 3+)
+      // Grey metadata cells J-P (data rows only: row 3+)
       sheets.Request(
         repeatCell: sheets.RepeatCellRequest(
           range: sheets.GridRange(
@@ -303,7 +303,7 @@ class SheetsService {
     try {
       final response = await _api.spreadsheets.values.get(
         spreadsheetId,
-        "'$_sheetName'!A3:O",
+        "'$_sheetName'!A3:P",
       );
 
       final rows = response.values;
@@ -317,18 +317,20 @@ class SheetsService {
         return Task.fromMap({
           'ProjectTitle': r[0],
           'Description': r[1],
-          'DriveLink': r[2],
+          'RawLink': r[2],
           'AssignedToName': r[3],
           'Status': r[4],
           'CurrentWorkerName': r[5],
           'Approved': r[6],
-          'AddedOn': r[8],
-          'UpdatedAt': r[9],
-          'DueAt': r[10],
-          'AssignedToEmail': r[11],
-          'CurrentWorkerEmail': r[12],
-          'AddedByApp': r[13],
-          'TaskID': r[14],
+          'FinalLink': r[7],
+          // r[8] is separator I
+          'AddedOn': r[9],
+          'UpdatedAt': r[10],
+          'DueAt': r[11],
+          'AssignedToEmail': r[12],
+          'CurrentWorkerEmail': r[13],
+          'AddedByApp': r[14],
+          'TaskID': r[15],
         });
       }).toList();
     } catch (e) {
@@ -339,16 +341,12 @@ class SheetsService {
 
   Future<bool> createTask(String spreadsheetId, Task task) async {
     try {
-      // Find the next free row explicitly (no append — append detects the
-      // table boundary at the blank H separator and writes from I, and also
-      // pads to the current grid width, spilling into P-W).
       final nextRow = await _findNextRow(spreadsheetId);
 
-      // Exact single-row range A{row}:O{row} so nothing is written past O.
       await _api.spreadsheets.values.update(
         sheets.ValueRange()..values = [_taskToRow(task)],
         spreadsheetId,
-        "'$_sheetName'!A$nextRow:O$nextRow",
+        "'$_sheetName'!A$nextRow:P$nextRow",
         valueInputOption: 'USER_ENTERED',
       );
       return true;
@@ -366,7 +364,7 @@ class SheetsService {
       await _api.spreadsheets.values.update(
         sheets.ValueRange()..values = [_taskToRow(task)],
         spreadsheetId,
-        "'$_sheetName'!A$rowIndex:O$rowIndex",
+        "'$_sheetName'!A$rowIndex:P$rowIndex",
         valueInputOption: 'USER_ENTERED',
       );
       return true;
@@ -384,7 +382,7 @@ class SheetsService {
       await _api.spreadsheets.values.clear(
         sheets.ClearValuesRequest(),
         spreadsheetId,
-        "'$_sheetName'!A$rowIndex:O$rowIndex",
+        "'$_sheetName'!A$rowIndex:P$rowIndex",
       );
       return true;
     } catch (e) {
@@ -418,12 +416,12 @@ class SheetsService {
                 [workerName],
               ],
             sheets.ValueRange()
-              ..range = "'$_sheetName'!M$rowIndex"
+              ..range = "'$_sheetName'!N$rowIndex"
               ..values = [
                 [workerEmail],
               ],
             sheets.ValueRange()
-              ..range = "'$_sheetName'!J$rowIndex"
+              ..range = "'$_sheetName'!K$rowIndex"
               ..values = [
                 [DateTime.now().toIso8601String()],
               ],
@@ -453,7 +451,7 @@ class SheetsService {
                 ['done'],
               ],
             sheets.ValueRange()
-              ..range = "'$_sheetName'!J$rowIndex"
+              ..range = "'$_sheetName'!K$rowIndex"
               ..values = [
                 [DateTime.now().toIso8601String()],
               ],
@@ -472,27 +470,28 @@ class SheetsService {
     return [
       task.projectTitle, // A
       task.description, // B
-      task.driveLink, // C
+      task.rawLink, // C — RawLink
       task.assignedToName, // D
       task.status, // E
       task.currentWorkerName, // F
       task.approved, // G
-      '', // H — separator
-      task.createdAt.toIso8601String(), // I — AddedOn
-      task.updatedAt.toIso8601String(), // J — UpdatedAt
-      task.deadline?.toIso8601String() ?? '', // K — DueAt
-      task.assignedToEmail, // L
-      task.currentWorkerEmail, // M
-      task.addedByApp ? 'TRUE' : '', // N
-      task.taskId, // O — TaskID
+      task.finalLink, // H — FinalLink
+      '', // I — separator
+      task.createdAt.toIso8601String(), // J — AddedOn
+      task.updatedAt.toIso8601String(), // K — UpdatedAt
+      task.deadline?.toIso8601String() ?? '', // L — DueAt
+      task.assignedToEmail, // M
+      task.currentWorkerEmail, // N
+      task.addedByApp ? 'TRUE' : '', // O
+      task.taskId, // P — TaskID
     ];
   }
 
-  /// TaskID is in column O, data starts at row 3.
+  /// TaskID is in column P, data starts at row 3.
   Future<int> _findRowIndex(String spreadsheetId, String taskId) async {
     final response = await _api.spreadsheets.values.get(
       spreadsheetId,
-      "'$_sheetName'!O3:O",
+      "'$_sheetName'!P3:P",
     );
     final rows = response.values;
     if (rows == null) return -1;
@@ -505,11 +504,11 @@ class SheetsService {
     return -1;
   }
 
-  /// Finds the first empty data row by scanning column O (TaskID).
+  /// Finds the first empty data row by scanning column P (TaskID).
   Future<int> _findNextRow(String spreadsheetId) async {
     final response = await _api.spreadsheets.values.get(
       spreadsheetId,
-      "'$_sheetName'!O3:O",
+      "'$_sheetName'!P3:P",
     );
     final rows = response.values;
     if (rows == null || rows.isEmpty) return 3;

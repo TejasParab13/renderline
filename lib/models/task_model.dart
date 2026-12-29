@@ -4,14 +4,15 @@ class Task {
 
   final String projectTitle;
   final String description;
-  final String driveLink;
+  final String rawLink;
+  final String finalLink;
 
   final String assignedToName;
   final String assignedToEmail;
   final String currentWorkerName;
   final String currentWorkerEmail;
-  final String status;
-  final String approved;
+  final String status; // 'pending', 'worked on', 'done'
+  final String approved; // '', 'submitted', 'approved', 'revision'
 
   final DateTime? deadline;
   final DateTime createdAt;
@@ -21,7 +22,8 @@ class Task {
     required this.taskId,
     this.projectTitle = '',
     required this.description,
-    required this.driveLink,
+    required this.rawLink,
+    this.finalLink = '',
     required this.assignedToName,
     required this.assignedToEmail,
     this.currentWorkerName = '',
@@ -40,7 +42,8 @@ class Task {
       projectTitle: map['ProjectTitle']?.toString() ?? '',
       description:
           (map['Description'] ?? map['Instructions'])?.toString() ?? '',
-      driveLink: map['DriveLink']?.toString() ?? '',
+      rawLink: (map['RawLink'] ?? map['DriveLink'])?.toString() ?? '',
+      finalLink: map['FinalLink']?.toString() ?? '',
       assignedToName: map['AssignedToName']?.toString() ?? '',
       assignedToEmail: map['AssignedToEmail']?.toString() ?? '',
       currentWorkerName: map['CurrentWorkerName']?.toString() ?? '',
@@ -59,7 +62,8 @@ class Task {
       'TaskID': taskId,
       'ProjectTitle': projectTitle,
       'Description': description,
-      'DriveLink': driveLink,
+      'RawLink': rawLink,
+      'FinalLink': finalLink,
       'AssignedToName': assignedToName,
       'AssignedToEmail': assignedToEmail,
       'CurrentWorkerName': currentWorkerName,
@@ -82,7 +86,8 @@ class Task {
     bool clearDeadline = false,
     DateTime? updatedAt,
     String? description,
-    String? driveLink,
+    String? rawLink,
+    String? finalLink,
     String? assignedToName,
     String? assignedToEmail,
     String? projectTitle,
@@ -91,7 +96,8 @@ class Task {
       taskId: taskId,
       projectTitle: projectTitle ?? this.projectTitle,
       description: description ?? this.description,
-      driveLink: driveLink ?? this.driveLink,
+      rawLink: rawLink ?? this.rawLink,
+      finalLink: finalLink ?? this.finalLink,
       assignedToName: assignedToName ?? this.assignedToName,
       assignedToEmail: assignedToEmail ?? this.assignedToEmail,
       currentWorkerName: currentWorkerName ?? this.currentWorkerName,
