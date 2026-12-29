@@ -6,7 +6,7 @@ import '../../providers/team_provider.dart';
 import '../../services/google_workspace/drive_service.dart';
 import '../../services/google_workspace/sheets_service.dart';
 import '../../services/google_workspace/team_setup_service.dart';
-import '../home/my_teams_page.dart';
+import '../home/home_page.dart';
 
 class CreateTeamPage extends StatefulWidget {
   const CreateTeamPage({super.key});
@@ -74,7 +74,7 @@ class _CreateTeamPageState extends State<CreateTeamPage> {
 
       if (team != null) {
         navigator.pushReplacement(
-          MaterialPageRoute(builder: (_) => const MyTeamsPage()),
+          MaterialPageRoute(builder: (_) => const HomePage()),
         );
       }
     } catch (e) {

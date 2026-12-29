@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/team_provider.dart';
-import '../home/my_teams_page.dart';
+import '../home/home_page.dart';
 
 class RootPage extends StatefulWidget {
   const RootPage({super.key});
@@ -30,6 +30,6 @@ class _RootPageState extends State<RootPage> {
 
   @override
   Widget build(BuildContext context) {
-    return const MyTeamsPage();
+    return const HomePage();
   }
 }

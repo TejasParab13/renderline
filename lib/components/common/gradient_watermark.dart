@@ -5,10 +5,6 @@ class GradientWatermark extends StatelessWidget {
   final String text;
   final double fontSize;
   final Color? color;
-
-  /// When > 0, the text is scaled to fit within
-  /// `availableWidth * maxWidthFraction` (e.g. 0.75 = 75% of width).
-  /// `fontSize` becomes the maximum size before scaling down.
   final double maxWidthFraction;
 
   const GradientWatermark({
